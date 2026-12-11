@@ -295,4 +295,4 @@ These bit during development and are load-bearing — don't "simplify" them away
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Public Domain — see [LICENSE](LICENSE).
