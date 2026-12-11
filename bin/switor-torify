@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# switor-torify — rules-aware wrapper (standalone, PATH-installed).
+#
+# Runs <cmd> through Tor (torsocks) or direct (env -u LD_PRELOAD) based on the
+# target host and the split-tunnel rules in ~/.config/switor/rules.conf:
+#   blacklist  — listed hosts bypass Tor (direct); rest go through Tor.
+#   whitelist  — only listed hosts go through Tor; rest go direct.
+#
+# This is a standalone script so it resolves from ANY shell, even one that
+# never sourced the hook.bash function. The hook defines an identical shell
+# function; the function shadows this script when both are present (same logic).
+#
+# Target extraction: skip flags (-*), prefer a URL-shaped arg (scheme:// or
+# user@host), else the first bare token. Normalize to a bare host.
+set -euo pipefail
+
+RULES_FILE="${SWITOR_RULES:-${SWITOR_DIR:-$HOME/.config/switor}/rules.conf}"
+
+_goes_via_tor() {
+  local target="$1"
+  [[ -f "$RULES_FILE" ]] || return 1          # no rules file -> direct
+  local mode listed=0
+  mode=$(grep -vE '^[[:space:]]*(#|$)' "$RULES_FILE" | grep -m1 -xE 'blacklist|whitelist')
+  case "$mode" in whitelist|blacklist) ;; *) mode=blacklist ;; esac
+  grep -vE '^[[:space:]]*(#|$)' "$RULES_FILE" | grep -vxE 'blacklist|whitelist' \
+    | grep -qxF "$target" 2>/dev/null && listed=1
+  if [[ "$mode" == "whitelist" ]]; then [[ $listed -eq 1 ]]; else [[ $listed -eq 0 ]]; fi
+}
+
+cmd="${1:-}"; shift || true
+[[ -n "$cmd" ]] || { echo "usage: switor-torify <cmd> [args...]" >&2; exit 2; }
+
+target=""
+for a in "$@"; do
+  case "$a" in
+    -*) continue ;;                            # skip flags
+    *://*|*@*) target="$a"; break ;;           # URL / user@host wins
+    *) [[ -z "$target" ]] && target="$a" ;;    # first bare token
+  esac
+done
+target="${target#*://}"; target="${target#*@}"; target="${target%%/*}"; target="${target%%:*}"
+
+if [[ -n "$target" ]] && _goes_via_tor "$target"; then
+  exec torsocks "$cmd" "$@"                    # through Tor
+else
+  exec env -u LD_PRELOAD "$cmd" "$@"           # direct (drop the preload)
+fi
