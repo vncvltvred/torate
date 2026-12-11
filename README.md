@@ -233,7 +233,7 @@ installer can confirm the proxy actually came up. All paths are idempotent.
 ```nix
 # flake.nix (consumer)
 {
-  inputs.torate.url = "github:fedonra/torate";
+  inputs.torate.url = "github:vncvltvred/torate";
   outputs = { self, nixpkgs, torate, ... }: {
     nixosConfigurations.host = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
