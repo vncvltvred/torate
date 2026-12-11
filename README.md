@@ -246,12 +246,12 @@ installer can confirm the proxy actually came up. All paths are idempotent.
 }
 ```
 
-Or just build the CLI on any Nix system:
+Or just build the CLI on any Nix system (will eventually be mirrored to GitHub):
 
 ```sh
-nix build github:fedonra/torate            # -> result/bin/torate
-nix run  github:fedonra/torate             # run it directly
-nix develop github:fedonra/torate          # devShell: tor, torsocks, fish, shellcheck
+nix build github:vncvltvred/torate            # -> result/bin/torate
+nix run  github:vncvltvred/torate             # run it directly
+nix develop github:vncvltvred/torate          # devShell: tor, torsocks, fish, shellcheck
 ```
 
 `nix flake check` runs a syntax check over the CLI, wrapper, `install.sh` and
