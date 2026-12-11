@@ -1,7 +1,7 @@
-# switor-torify — fish function (rules-aware wrapper).
+# torate-torify — fish function (rules-aware wrapper).
 #
 # Runs <cmd> through Tor (torsocks) or direct (env -u LD_PRELOAD) based on the
-# target host and the split-tunnel rules in ~/.config/switor/rules.conf:
+# target host and the split-tunnel rules in ~/.config/torate/rules.conf:
 #   blacklist — listed hosts bypass Tor (direct); rest go through Tor.
 #   whitelist — only listed hosts go through Tor; rest go direct.
 #
@@ -9,10 +9,10 @@
 # URL-shaped arg (scheme:// or user@host), else the first bare token; then
 # normalize to a bare host.
 
-function switor-torify --description 'run a command through Tor or direct per split-tunnel rules'
-    set -l rules_file "$HOME/.config/switor/rules.conf"
-    if set -q SWITOR_RULES
-        set rules_file "$SWITOR_RULES"
+function torate-torify --description 'run a command through Tor or direct per split-tunnel rules'
+    set -l rules_file "$HOME/.config/torate/rules.conf"
+    if set -q TORATE_RULES
+        set rules_file "$TORATE_RULES"
     end
 
     set -l cmd ''
@@ -20,7 +20,7 @@ function switor-torify --description 'run a command through Tor or direct per sp
         set cmd $argv[1]
     end
     if test -z "$cmd"
-        echo 'usage: switor-torify <cmd> [args...]' >&2
+        echo 'usage: torate-torify <cmd> [args...]' >&2
         return 2
     end
     set -l rest $argv[2..-1]
@@ -42,7 +42,7 @@ function switor-torify --description 'run a command through Tor or direct per sp
     set target (string replace -r '/.*$' '' -- "$target")
     set target (string replace -r ':[0-9]*$' '' -- "$target")
 
-    # Rules decision (mirrors switor-_goes_via_tor).
+    # Rules decision (mirrors torate-_goes_via_tor).
     set -l goes_via_tor 0
     if test -f "$rules_file"
         set -l mode (grep -vE '^[[:space:]]*(#|$)' "$rules_file" | grep -m1 -xE 'blacklist|whitelist')

@@ -1,46 +1,46 @@
-# switor
+# torate
 
 Switchable Tor proxy for **torsocks** with **split tunneling**, **speed-tuned
 circuits**, and **throughput auto-throttling** — managed from one CLI in
 **bash** or **fish**.
 
-`switor on` torifies your shell (LD_PRELOAD → libtorsocks) so ordinary
-commands route through Tor. `switor off` un-torifies it. A rules list +
+`torate on` torifies your shell (LD_PRELOAD → libtorsocks) so ordinary
+commands route through Tor. `torate off` un-torifies it. A rules list +
 mode decides, per host, whether a command goes through Tor or direct. And
 because Tor circuits vary in speed, `on` probes your circuit's real throughput
 and rotates (NEWNYM) until it beats a threshold — so the shell you land in is
 already on a fast path.
 
 ```
-switor on                     # torify + auto probe/rotate if throttled
-switor check                  # confirm IsTor
-switor status                 # tor + shell + mode + circuit state
-switor throttle               # hunt for a faster circuit (explicit)
-switor rules add HOST         # split-tunnel: bypass HOST
-switor off                    # back to normal
+torate on                     # torify + auto probe/rotate if throttled
+torate check                  # confirm IsTor
+torate status                 # tor + shell + mode + circuit state
+torate throttle               # hunt for a faster circuit (explicit)
+torate rules add HOST         # split-tunnel: bypass HOST
+torate off                    # back to normal
 ```
 
 **Install** (one command, any distro/init — see [Install](#install)):
 
 ```sh
-curl -fsSL https://git.vncvltv.red/vncvltvred/switor/raw/branch/main/bootstrap.sh | bash
+curl -fsSL https://git.vncvltv.red/vncvltvred/torate/raw/branch/main/bootstrap.sh | bash
 ```
 
 ## Why two sets of files (bash **and** fish)
 
-`switor on/off` sets `LD_PRELOAD`, which only sticks if it runs in your
+`torate on/off` sets `LD_PRELOAD`, which only sticks if it runs in your
 **current** shell. The script on `PATH` runs as a *child* process, so its export
 dies when the child exits. So `on/off` must be a **shell function**, not just a
 binary:
 
 | shell  | on/off function                                | rules-aware wrapper                    |
 |--------|------------------------------------------------|----------------------------------------|
-| bash   | `~/.config/switor/hook.bash` (generated)   | `switor-torify` (PATH + hook fn)   |
-| fish   | `~/.config/fish/functions/switor.fish`     | `switor-torify.fish`               |
+| bash   | `~/.config/torate/hook.bash` (generated)   | `torate-torify` (PATH + hook fn)   |
+| fish   | `~/.config/fish/functions/torate.fish`     | `torate-torify.fish`               |
 
-The `switor` binary on `PATH` is the real implementation for everything
+The `torate` binary on `PATH` is the real implementation for everything
 *except* `on/off/hook` (which the function shadows and delegates back via
-`command switor`). Fish never sources the bash hook, hence the separate
+`command torate`). Fish never sources the bash hook, hence the separate
 `.fish` function. **Both are shipped and installed** so the repo is portable.
 
 ## Install
@@ -57,14 +57,14 @@ platform, auto-resolves dependencies with the right package manager, pulls the
 rest of the repo, and provisions everything (asks for sudo for the system bits):
 
 ```sh
-curl -fsSL https://git.vncvltv.red/vncvltvred/switor/raw/branch/main/bootstrap.sh | bash
+curl -fsSL https://git.vncvltv.red/vncvltvred/torate/raw/branch/main/bootstrap.sh | bash
 ```
 
 Pinned to a tag/branch or a mirror with env vars:
 
 ```sh
-curl -fsSL https://git.vncvltv.red/vncvltvred/switor/raw/branch/main/bootstrap.sh \
-  | SWITOR_REF=v1.0.0 bash
+curl -fsSL https://git.vncvltv.red/vncvltvred/torate/raw/branch/main/bootstrap.sh \
+  | TORATE_REF=v1.0.0 bash
 ```
 
 Or run `bootstrap.sh` directly from a clone / downloaded tree (same behaviour,
@@ -95,7 +95,7 @@ sudo run.
 ## Layout
 
 ```
-switor/
+torate/
 ├── bootstrap.sh                  # one-shot: detect + resolve deps + install
 ├── install.sh                    # provisions everything (idempotent)
 ├── flake.nix                     # Nix flake: package + NixOS module + devShell
@@ -105,11 +105,11 @@ switor/
 │   ├── deps.sh                   # per-distro dependency resolution
 │   └── init-units.sh             # enable/start tor across systemd/openrc/runit/s6/sv
 ├── bin/
-│   ├── switor                    # main CLI (the real implementation)
-│   └── switor-torify             # rules-aware wrapper (PATH fallback)
+│   ├── torate                    # main CLI (the real implementation)
+│   └── torate-torify             # rules-aware wrapper (PATH fallback)
 ├── fish/functions/
-│   ├── switor.fish               # fish on/off (shadows the binary)
-│   └── switor-torify.fish        # fish rules-aware wrapper
+│   ├── torate.fish               # fish on/off (shadows the binary)
+│   └── torate-torify.fish        # fish rules-aware wrapper
 ├── etc/tor/
 │   ├── torrc.d/socks.conf        # speed-tuned tor drop-in
 │   └── torsocks.d/99-proxy.conf  # torsocks endpoint (only if none present)
@@ -123,17 +123,17 @@ switor/
 
 | command | what it does |
 |---|---|
-| `switor on` | torify shell; **probe + rotate if throttled** (skip: `on no-throttle`) |
-| `switor off` | un-torify |
-| `switor status` | tor service, SOCKS, shell state, mode, rules, public IP |
-| `switor check [URL]` | verify IsTor via check.torproject.org (routes via SOCKS) |
-| `switor newnym` | rotate identity (fresh circuit + exit) |
-| `switor throttle [BPS] [N]` | probe throughput; NEWNYM until > BPS or N tries |
-| `switor mode [blacklist\|whitelist]` | show or set split-tunnel mode |
-| `switor rules add/del/list HOST` | manage the split-tunnel list |
-| `switor proxy-on/off` | export http(s)_proxy + no_proxy for proxy-aware apps |
-| `switor hook` | (re)generate `hook.bash` + wire `.bashrc` |
-| `switor install` | sudo: drop configs, enable+start tor |
+| `torate on` | torify shell; **probe + rotate if throttled** (skip: `on no-throttle`) |
+| `torate off` | un-torify |
+| `torate status` | tor service, SOCKS, shell state, mode, rules, public IP |
+| `torate check [URL]` | verify IsTor via check.torproject.org (routes via SOCKS) |
+| `torate newnym` | rotate identity (fresh circuit + exit) |
+| `torate throttle [BPS] [N]` | probe throughput; NEWNYM until > BPS or N tries |
+| `torate mode [blacklist\|whitelist]` | show or set split-tunnel mode |
+| `torate rules add/del/list HOST` | manage the split-tunnel list |
+| `torate proxy-on/off` | export http(s)_proxy + no_proxy for proxy-aware apps |
+| `torate hook` | (re)generate `hook.bash` + wire `.bashrc` |
+| `torate install` | sudo: drop configs, enable+start tor |
 
 ## Split tunneling
 
@@ -145,7 +145,7 @@ position, so a garbled first line can't eat a host.
   it (direct). "Bypass list" semantics.
 - **`whitelist`** — everything goes direct; only listed hosts go through Tor.
 
-`switor-torify <cmd>` extracts the target host from the command's args
+`torate-torify <cmd>` extracts the target host from the command's args
 (skipping flags, preferring a URL-shaped arg), normalizes it, and wraps it with
 `torsocks` (Tor) or `env -u LD_PRELOAD` (direct) per the rules.
 
@@ -157,27 +157,27 @@ samples of a fixed-size Cloudflare download through SOCKS) and rotates with
 NEWNYM until a sample beats the threshold.
 
 ```sh
-switor throttle                 # default 2 MB/s, up to 3 rotations
-switor throttle 5000000 5       # ≥5 MB/s, up to 5 rotations
+torate throttle                 # default 2 MB/s, up to 3 rotations
+torate throttle 5000000 5       # ≥5 MB/s, up to 5 rotations
 ```
 
-`switor on` runs a **quiet** version (`throttle-on`) before torifying:
+`torate on` runs a **quiet** version (`throttle-on`) before torifying:
 silent when the circuit is already good, speaks only when it rotates or stays
-slow, up to 2 rotations. Opt out with `switor on no-throttle` or
-`SWITOR_NO_THROTTLE=1`.
+slow, up to 2 rotations. Opt out with `torate on no-throttle` or
+`TORATE_NO_THROTTLE=1`.
 
 ### Env overrides
 
 | var | default | meaning |
 |---|---|---|
-| `SWITOR_SPEED_URL` | Cloudflare 10 MB | probe download target |
-| `SWITOR_SPEED_BYTES` | `10000000` | probe file size |
-| `SWITOR_THRESHOLD` | `2000000` | default threshold (B/s) |
-| `SWITOR_MAXROTATE` | `3` | default max rotations (`throttle`) |
-| `SWITOR_TIMEOUT` | `40` | per-fetch curl cap (s) |
-| `SWITOR_ON_THRESHOLD` | = THRESHOLD | threshold for the `on` probe |
-| `SWITOR_ON_MAXROTATE` | `2` | max rotations for the `on` probe |
-| `SWITOR_NO_THROTTLE` | `0` | `1` = skip the `on` probe |
+| `TORATE_SPEED_URL` | Cloudflare 10 MB | probe download target |
+| `TORATE_SPEED_BYTES` | `10000000` | probe file size |
+| `TORATE_THRESHOLD` | `2000000` | default threshold (B/s) |
+| `TORATE_MAXROTATE` | `3` | default max rotations (`throttle`) |
+| `TORATE_TIMEOUT` | `40` | per-fetch curl cap (s) |
+| `TORATE_ON_THRESHOLD` | = THRESHOLD | threshold for the `on` probe |
+| `TORATE_ON_MAXROTATE` | `2` | max rotations for the `on` probe |
+| `TORATE_NO_THROTTLE` | `0` | `1` = skip the `on` probe |
 
 ## Distro packaging & dependency auto-resolve
 
@@ -220,12 +220,12 @@ installer can confirm the proxy actually came up. All paths are idempotent.
 
 ## Nix flake
 
-`flake.nix` packages switor the Nix way:
+`flake.nix` packages torate the Nix way:
 
-- **`packages.default`** — installs `switor` + `switor-torify` (wrapped so
+- **`packages.default`** — installs `torate` + `torate-torify` (wrapped so
   tor/torsocks/curl/python3 resolve in the store), the fish functions into
   `vendor_functions.d` (auto-loaded), and the tor drop-in configs.
-- **`nixosModules.default`** — `services.switor.enable`: turns on the `tor`
+- **`nixosModules.default`** — `services.torate.enable`: turns on the `tor`
   service with the speed-tuned settings, writes the torsocks endpoint pin, and
   bakes the **nounset patch** into a `torsocks` override so you don't patch
   `/usr/bin/torsocks` by hand.
@@ -233,13 +233,13 @@ installer can confirm the proxy actually came up. All paths are idempotent.
 ```nix
 # flake.nix (consumer)
 {
-  inputs.switor.url = "github:fedonra/switor";
-  outputs = { self, nixpkgs, switor, ... }: {
+  inputs.torate.url = "github:fedonra/torate";
+  outputs = { self, nixpkgs, torate, ... }: {
     nixosConfigurations.host = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
-      modules = [ switor.nixosModules.default {
-        services.switor.enable = true;
-        services.switor.socksPort = 9050;
+      modules = [ torate.nixosModules.default {
+        services.torate.enable = true;
+        services.torate.socksPort = 9050;
       } ];
     };
   };
@@ -249,9 +249,9 @@ installer can confirm the proxy actually came up. All paths are idempotent.
 Or just build the CLI on any Nix system:
 
 ```sh
-nix build github:fedonra/switor            # -> result/bin/switor
-nix run  github:fedonra/switor             # run it directly
-nix develop github:fedonra/switor          # devShell: tor, torsocks, fish, shellcheck
+nix build github:fedonra/torate            # -> result/bin/torate
+nix run  github:fedonra/torate             # run it directly
+nix develop github:fedonra/torate          # devShell: tor, torsocks, fish, shellcheck
 ```
 
 `nix flake check` runs a syntax check over the CLI, wrapper, `install.sh` and
@@ -262,15 +262,15 @@ nix develop github:fedonra/switor          # devShell: tor, torsocks, fish, shel
 These bit during development and are load-bearing — don't "simplify" them away:
 
 1. **`on/off` must be a shell function.** The binary child's `LD_PRELOAD` export
-   dies with the child. Hence `hook.bash` (bash) + `switor.fish` (fish).
+   dies with the child. Hence `hook.bash` (bash) + `torate.fish` (fish).
 2. **The probe curl must run un-torified.** It dials `127.0.0.1:9050` directly;
    in a torified shell torsocks rejects that local-address connect and reports
    `speed=0, http=000`. Fix: `_throttle_measure` wraps curl in
    `env -u LD_PRELOAD -u TORSOCKS_ISOLATE_PID`.
-3. **`throttle-on` must run BEFORE `LD_PRELOAD` is set.** A `switor` process
+3. **`throttle-on` must run BEFORE `LD_PRELOAD` is set.** A `torate` process
    under `LD_PRELOAD=libtorsocks` swallows the whole probe's stdout (silent,
    exit 0). So `on` calls `throttle-on` before `. /usr/bin/torsocks on` /
-   `set -gx LD_PRELOAD`. (Don't try `env -u LD_PRELOAD command switor …` —
+   `set -gx LD_PRELOAD`. (Don't try `env -u LD_PRELOAD command torate …` —
    `command` is a fish *builtin*, `env` can't exec it.)
 4. **torsocks nounset bug.** `set_ld_preload` does `case "$LD_PRELOAD"` which
    aborts under `set -u` when unset. Patched to `${LD_PRELOAD-}` (4 sites; see
@@ -279,7 +279,7 @@ These bit during development and are load-bearing — don't "simplify" them away
    the *same* line; read it with `open(...).read().strip().hex()`, not a piped
    `xxd` (a stray newline → `515 wrong length`).
 6. **`hook.bash` is auto-generated.** After editing the hook's `on)` case in the
-   script, regenerate with `switor hook` — the on-disk copy goes stale.
+   script, regenerate with `torate hook` — the on-disk copy goes stale.
 7. **NEWNYM needs a warm-up.** After rotation, `sleep 2` before sampling so the
    new circuit builds on first use.
 

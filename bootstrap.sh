@@ -12,8 +12,8 @@
 #   ./bootstrap.sh --install-fish  # also install fish if missing
 #   ./bootstrap.sh --no-sudo       # user parts only (no root system bits)
 #
-# Env overrides: SWITOR_PREFIX, SWITOR_DIR, SWITOR_SOCKS_PORT,
-#                SWITOR_S6_SCAN, NO_COLOR.
+# Env overrides: TORATE_PREFIX, TORATE_DIR, TORATE_SOCKS_PORT,
+#                TORATE_S6_SCAN, NO_COLOR.
 set -euo pipefail
 
 # ---- self-fetch (for `curl … | bash`) --------------------------------------
@@ -21,10 +21,10 @@ set -euo pipefail
 # point at, so HERE would resolve to "" and the lib/*.sh sources would fail.
 # Detect that (or a missing lib/ next to us) and pull the repo tarball into a
 # temp dir, then re-exec the real bootstrap.sh from there with our args.
-SWITOR_REPO="${SWITOR_REPO:-https://git.vncvltv.red/vncvltvred/switor}"
-SWITOR_REF="${SWITOR_REF:-main}"
+TORATE_REPO="${TORATE_REPO:-https://git.vncvltv.red/vncvltvred/torate}"
+TORATE_REF="${TORATE_REF:-main}"
 
-_switor_selffetch() {
+_torate_selffetch() {
   local here
   here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]:-}")")" 2>/dev/null && pwd || true)"
   # Already have a real tree with lib/? nothing to do.
@@ -32,22 +32,22 @@ _switor_selffetch() {
   command -v curl >/dev/null 2>&1 || { echo "bootstrap: need curl to self-fetch" >&2; return 1; }
   command -v tar  >/dev/null 2>&1 || { echo "bootstrap: need tar to self-fetch"  >&2; return 1; }
   local tmp dst
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/switor.XXXXXX")"
-  echo "bootstrap: fetching $SWITOR_REPO (ref $SWITOR_REF) ..." >&2
-  if ! curl -fsSL --max-time 120 "$SWITOR_REPO/archive/$SWITOR_REF.tar.gz" -o "$tmp/switor.tar.gz"; then
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/torate.XXXXXX")"
+  echo "bootstrap: fetching $TORATE_REPO (ref $TORATE_REF) ..." >&2
+  if ! curl -fsSL --max-time 120 "$TORATE_REPO/archive/$TORATE_REF.tar.gz" -o "$tmp/torate.tar.gz"; then
     rm -rf "$tmp"; echo "bootstrap: fetch failed" >&2; return 1
   fi
-  tar -xzf "$tmp/switor.tar.gz" -C "$tmp"
+  tar -xzf "$tmp/torate.tar.gz" -C "$tmp"
   dst="$(find "$tmp" -maxdepth 2 -name bootstrap.sh -print -quit 2>/dev/null)"
   [[ -n "$dst" ]] || { rm -rf "$tmp"; echo "bootstrap: bootstrap.sh not in archive" >&2; return 1; }
-  rm -f "$tmp/switor.tar.gz"
+  rm -f "$tmp/torate.tar.gz"
   echo "bootstrap: installed tree at $(dirname "$dst")" >&2
   exec bash "$dst" "$@"
 }
 
 # Run self-fetch only when invoked from stdin (piped) or without a lib/ tree.
 if [[ -z "${BASH_SOURCE[0]:-}" || ! -f "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib/common.sh" ]]; then
-  _switor_selffetch "$@"
+  _torate_selffetch "$@"
 fi
 
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -128,7 +128,7 @@ case "$INIT" in
   systemd) note "unit: systemctl enable --now tor  (config: /etc/tor/torrc.d/socks.conf)" ;;
   openrc)  note "unit: rc-update add tor default; rc-service tor start" ;;
   runit)   note "unit: /etc/sv/tor -> /etc/service/tor; sv up tor" ;;
-  s6)      note "unit: ${SWITOR_S6_SCAN:-/etc/s6/sv}/tor under s6-svscan" ;;
+  s6)      note "unit: ${TORATE_S6_SCAN:-/etc/s6/sv}/tor under s6-svscan" ;;
   sv|none) note "unit: /etc/init.d/tor start (or service tor start)" ;;
 esac
 

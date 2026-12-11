@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# switor — switchable Tor proxy for torsocks with split tunneling.
+# torate — switchable Tor proxy for torsocks with split tunneling.
 #
 # Usage:
-#   switor on                 # torified shell (LD_PRELOAD); probe+rotate if throttled
-#   switor off                # back to normal
-#   switor status             # tor service + shell + mode + circuit state
-#   switor check [URL]        # verify IsTor via check.torproject.org
-#   switor newnym             # rotate identity (new circuit + exit)
-#   switor throttle [BPS] [N] # probe throughput; NEWNYM until > BPS or N tries
-#   switor mode [blacklist|whitelist]   # show or set split-tunnel mode
-#   switor rules add HOST     # split tunnel: add HOST to the rules list
-#   switor rules del HOST
-#   switor rules list
-#   switor install            # sudo: drop configs, enable+start tor
+#   torate on                 # torified shell (LD_PRELOAD); probe+rotate if throttled
+#   torate off                # back to normal
+#   torate status             # tor service + shell + mode + circuit state
+#   torate check [URL]        # verify IsTor via check.torproject.org
+#   torate newnym             # rotate identity (new circuit + exit)
+#   torate throttle [BPS] [N] # probe throughput; NEWNYM until > BPS or N tries
+#   torate mode [blacklist|whitelist]   # show or set split-tunnel mode
+#   torate rules add HOST     # split tunnel: add HOST to the rules list
+#   torate rules del HOST
+#   torate rules list
+#   torate install            # sudo: drop configs, enable+start tor
 #
 # Split tunneling — two layers, both driven by ONE rules list + mode:
 #   mode = blacklist (default): everything goes through Tor; hosts in the
@@ -20,10 +20,10 @@
 #   mode = whitelist: everything goes direct; only hosts in the list go
 #     through Tor.  "only-these-are-torified" semantics.
 #
-#   1. Shell layer:  `switor on` preloads libtorsocks into the shell.
-#      The `switor-torify` wrapper consults the rules list + mode and
+#   1. Shell layer:  `torate on` preloads libtorsocks into the shell.
+#      The `torate-torify` wrapper consults the rules list + mode and
 #      runs the command wrapped (Tor) or unwrapped (direct) accordingly.
-#   2. Proxy layer: `switor proxy-on` exports http(s)_proxy + no_proxy
+#   2. Proxy layer: `torate proxy-on` exports http(s)_proxy + no_proxy
 #      for proxy-aware apps (curl, git, wget, pip, npm...). no_proxy is the
 #      set of DIRECT hosts under the current mode.
 #
@@ -33,21 +33,21 @@
 
 set -euo pipefail
 
-CONFIG_DIR="${SWITOR_DIR:-$HOME/.config/switor}"
+CONFIG_DIR="${TORATE_DIR:-$HOME/.config/torate}"
 RULES_FILE="$CONFIG_DIR/rules.conf"
 LEGACY_FILE="$CONFIG_DIR/bypass.conf"   # migrated on first run
 STATE_FILE="$CONFIG_DIR/env.sh"         # sourced by the shell hook for proxy vars
 TORRC="/etc/tor/torrc.d/socks.conf"
 TORSOCKS_CONF="/etc/tor/torsocks.conf"
-STAGED="${SWITOR_STAGED:-/home/fedonra/torsocks-setup}"  # canonical copies live here
-CHECK_URL="${SWITOR_CHECK_URL:-https://check.torproject.org/api/ip}"
+STAGED="${TORATE_STAGED:-/home/fedonra/torsocks-setup}"  # canonical copies live here
+CHECK_URL="${TORATE_CHECK_URL:-https://check.torproject.org/api/ip}"
 SOCKS_PORT=9050
 CONTROL_PORT=9051
 
 mkdir -p "$CONFIG_DIR"
 
 log()  { printf '%s\n' "$*"; }
-die()  { printf 'switor: %s\n' "$*" >&2; exit 1; }
+die()  { printf 'torate: %s\n' "$*" >&2; exit 1; }
 
 tor_running() { systemctl is-active --quiet tor 2>/dev/null; }
 
@@ -112,7 +112,7 @@ _goes_via_tor() {
 }
 
 rules_set_mode() {
-  local m="${1:?usage: switor mode <blacklist|whitelist>}"
+  local m="${1:?usage: torate mode <blacklist|whitelist>}"
   case "$m" in blacklist|whitelist) ;; *) die "mode must be 'blacklist' or 'whitelist'" ;; esac
   # Preserve the host list (dedup, keep order) and rewrite atomically.
   local hosts=() line
@@ -137,7 +137,7 @@ _describe_mode() {
 }
 
 rules_add() {
-  local host="${1:?usage: switor rules add <host>}"
+  local host="${1:?usage: torate rules add <host>}"
   local mode; mode=$(_rules_mode)
   if ! _rules_hosts | grep -qxF "$host" 2>/dev/null; then
     # Build the host array explicitly (mapfile-in-procsubst drops the appended
@@ -155,7 +155,7 @@ rules_add() {
   _rebuild_no_proxy
 }
 rules_del() {
-  local host="${1:?usage: switor rules del <host>}"
+  local host="${1:?usage: torate rules del <host>}"
   local mode; mode=$(_rules_mode)
   local hosts=() line
   while IFS= read -r line; do
@@ -203,7 +203,7 @@ _rebuild_no_proxy() {
     # say "everything except these", so direct-by-default is expressed by
     # NOT setting a proxy for unlisted hosts — the proxy layer sets the
     # proxy globally and no_proxy holds the localhost baseline. Per-host
-    # Tor selection in whitelist mode happens via switor-torify.
+    # Tor selection in whitelist mode happens via torate-torify.
     :
   fi
   printf 'export no_proxy=%q\nexport NO_PROXY=%q\n' "$np" "$np" > "$STATE_FILE"
@@ -227,18 +227,18 @@ proxy_off() {
 }
 
 # ----------------------------------------------------------------- shell hook
-# Sourced into the shell by `switor on`; provides switor-torify so
+# Sourced into the shell by `torate on`; provides torate-torify so
 # the rules list + mode decide wrapped (Tor) vs unwrapped (direct) per host.
 _shell_hook() {
-  # `switor on/off` MUST run in the current shell (they export LD_PRELOAD,
+  # `torate on/off` MUST run in the current shell (they export LD_PRELOAD,
   # which dies with a child process). The script on PATH runs as a child, so we
   # define a same-named function that shadows it for on/off and delegates the
   # rest to the real script. This is what makes the preload stick.
-  switor() {
+  torate() {
     case "${1:-help}" in
       on)
         if [[ "${LD_PRELOAD:-}" == *libtorsocks* ]]; then
-          echo "switor: already torified"
+          echo "torate: already torified"
           return 0
         fi
         : "${LD_PRELOAD-}"
@@ -248,12 +248,12 @@ _shell_hook() {
         . /usr/bin/torsocks on
         [[ $_had_nounset -eq 1 ]] && set -u
         export TORSOCKS_ISOLATE_PID=1
-        command switor hook
-        echo "switor: torified. use switor-torify <cmd> for rules-aware wrapping"
+        command torate hook
+        echo "torate: torified. use torate-torify <cmd> for rules-aware wrapping"
         ;;
       off)
         if [[ "${LD_PRELOAD:-}" != *libtorsocks* ]]; then
-          echo "switor: shell not torified"
+          echo "torate: shell not torified"
           return 0
         fi
         local _had_nounset=0; [[ -o nounset ]] && _had_nounset=1
@@ -263,15 +263,15 @@ _shell_hook() {
         [[ $_had_nounset -eq 1 ]] && set -u
         ;;
       *)
-        command switor "$@"
+        command torate "$@"
         ;;
     esac
   }
-  switor-torify() {
+  torate-torify() {
     local cmd="$1"; shift
     # Extract the target host from the command's args, SKIPPING flags.
     # Prefer a URL-shaped arg (scheme:// or user@host); else the first bare
-    # non-flag token. This is why `switor-torify curl -fsS URL` works:
+    # non-flag token. This is why `torate-torify curl -fsS URL` works:
     # -fsS is a flag, the URL is the target.
     local target="" a has_scheme=0
     for a in "$@"; do
@@ -286,7 +286,7 @@ _shell_hook() {
     target="${target#*@}"            # drop user@
     target="${target%%/*}"           # drop /path
     target="${target%%:*}"           # drop :port (IPv4/hostname)
-    if [[ -n "$target" ]] && switor-_goes_via_tor "$target"; then
+    if [[ -n "$target" ]] && torate-_goes_via_tor "$target"; then
       torsocks "$cmd" "$@"          # through Tor
     else
       # Direct. Inside a torified shell LD_PRELOAD=libtorsocks would still
@@ -297,9 +297,9 @@ _shell_hook() {
   # Self-contained copy of the decision (hook.bash can't call back into the
   # script's functions; it re-reads rules.conf directly). Mode is found BY
   # VALUE, not by line position, so a garbled file can't eat a host.
-  switor-_goes_via_tor() {
+  torate-_goes_via_tor() {
     local target="$1"
-    local rf="${SWITOR_RULES:-$HOME/.config/switor/rules.conf}"
+    local rf="${TORATE_RULES:-$HOME/.config/torate/rules.conf}"
     [[ -f "$rf" ]] || { return 1; }   # no rules -> direct
     local mode listed=0
     mode=$(grep -vE '^[[:space:]]*(#|$)' "$rf" | grep -m1 -xE 'blacklist|whitelist')
@@ -356,27 +356,27 @@ do_check() {
 # relays, so one NEWNYM often lands on a similar circuit; the retry loop is
 # what actually hunts for a faster path.
 #
-#   switor throttle                 # measure; rotate until > threshold or 3 tries
-#   switor throttle 3000000         # threshold in B/s (3 MB/s)
-#   switor throttle 3000000 5       # threshold + max rotations
+#   torate throttle                 # measure; rotate until > threshold or 3 tries
+#   torate throttle 3000000         # threshold in B/s (3 MB/s)
+#   torate throttle 3000000 5       # threshold + max rotations
 #
 # Env overrides:
-#   SWITOR_SPEED_URL   download target (default: Cloudflare 10 MB)
-#   SWITOR_SPEED_BYTES file size to fetch (default 10000000)
-#   SWITOR_THRESHOLD   default threshold B/s (default 2000000 ~ 2 MB/s)
-#   SWITOR_MAXROTATE   default max rotations (default 3)
-#   SWITOR_ON_THRESHOLD   threshold for the `on` probe (default = THRESHOLD)
-#   SWITOR_ON_MAXROTATE   max rotations for the `on` probe (default 2)
-#   SWITOR_NO_THROTTLE  1 = skip the `on` probe entirely (or `switor on no-throttle`)
+#   TORATE_SPEED_URL   download target (default: Cloudflare 10 MB)
+#   TORATE_SPEED_BYTES file size to fetch (default 10000000)
+#   TORATE_THRESHOLD   default threshold B/s (default 2000000 ~ 2 MB/s)
+#   TORATE_MAXROTATE   default max rotations (default 3)
+#   TORATE_ON_THRESHOLD   threshold for the `on` probe (default = THRESHOLD)
+#   TORATE_ON_MAXROTATE   max rotations for the `on` probe (default 2)
+#   TORATE_NO_THROTTLE  1 = skip the `on` probe entirely (or `torate on no-throttle`)
 #
 # The probe downloads a fixed-size file and reports curl's speed_download.
 # We take the BEST of a few samples per circuit to smooth out jitter, then
 # compare the best against the threshold.
-THROTTLE_SPEED_URL="${SWITOR_SPEED_URL:-https://speed.cloudflare.com/__down?bytes=SWITOR_SPEED_BYTES}"
-THROTTLE_SPEED_BYTES="${SWITOR_SPEED_BYTES:-10000000}"
-THROTTLE_URL="${THROTTLE_SPEED_URL/SWITOR_SPEED_BYTES/$THROTTLE_SPEED_BYTES}"
-THROTTLE_THRESHOLD="${SWITOR_THRESHOLD:-2000000}"
-THROTTLE_MAXROTATE="${SWITOR_MAXROTATE:-3}"
+THROTTLE_SPEED_URL="${TORATE_SPEED_URL:-https://speed.cloudflare.com/__down?bytes=TORATE_SPEED_BYTES}"
+THROTTLE_SPEED_BYTES="${TORATE_SPEED_BYTES:-10000000}"
+THROTTLE_URL="${THROTTLE_SPEED_URL/TORATE_SPEED_BYTES/$THROTTLE_SPEED_BYTES}"
+THROTTLE_THRESHOLD="${TORATE_THRESHOLD:-2000000}"
+THROTTLE_MAXROTATE="${TORATE_MAXROTATE:-3}"
 
 # Download the probe file once through SOCKS; echo "<bytes_per_sec>" (0 on fail).
 # Run the probe curl UN-torified: it dials 127.0.0.1:9050 directly, and in a
@@ -385,7 +385,7 @@ THROTTLE_MAXROTATE="${SWITOR_MAXROTATE:-3}"
 # TORSOCKS_ISOLATE_PID) makes the probe work from any shell.
 _throttle_measure() {
   env -u LD_PRELOAD -u TORSOCKS_ISOLATE_PID \
-    curl -fsS --max-time "${SWITOR_TIMEOUT:-40}" \
+    curl -fsS --max-time "${TORATE_TIMEOUT:-40}" \
     --socks5-hostname "127.0.0.1:$SOCKS_PORT" -o /dev/null \
     -w '%{speed_download}' "$THROTTLE_URL" 2>/dev/null || true
 }
@@ -458,21 +458,21 @@ do_throttle() {
   log ""
   log "VERDICT: throttled — best seen ${best} B/s (~$(awk -v b="$best" 'BEGIN{printf "%.1f", b/1048576}') MB/s) < ${threshold} B/s after $maxrotate rotations."
   log "  (Tor path selection is bandwidth-weighted; a stubbornly slow exit/guard"
-  log "   may just need more tries, or a different exit. Try: switor throttle $threshold $((maxrotate*2)))"
+  log "   may just need more tries, or a different exit. Try: torate throttle $threshold $((maxrotate*2)))"
   return 1
 }
 
-# Quiet variant run automatically at `switor on` time (and by the hook +
+# Quiet variant run automatically at `torate on` time (and by the hook +
 # fish on).  Probes the circuit once; if it's below threshold, rotates up to
-# SWITOR_ON_MAXROTATE times hunting for a faster circuit.  Silent on the
+# TORATE_ON_MAXROTATE times hunting for a faster circuit.  Silent on the
 # happy path (circuit already good) — only speaks when it rotates or when
-# nothing beats the threshold.  Opt out entirely: SWITOR_NO_THROTTLE=1.
+# nothing beats the threshold.  Opt out entirely: TORATE_NO_THROTTLE=1.
 do_throttle_on_torify() {
-  [[ "${SWITOR_NO_THROTTLE:-0}" == "1" ]] && return 0
+  [[ "${TORATE_NO_THROTTLE:-0}" == "1" ]] && return 0
   socks_up || return 0                       # tor not up yet; don't nag
   [[ -r /run/tor/control.authcookie ]] || return 0   # no control -> can't rotate
-  local threshold="${SWITOR_ON_THRESHOLD:-$THROTTLE_THRESHOLD}"
-  local maxrot="${SWITOR_ON_MAXROTATE:-2}"
+  local threshold="${TORATE_ON_THRESHOLD:-$THROTTLE_THRESHOLD}"
+  local maxrot="${TORATE_ON_MAXROTATE:-2}"
   local best s rot=1
   best=$(_throttle_best 2)
   (( best >= threshold )) && return 0        # happy path: silent
@@ -488,7 +488,7 @@ do_throttle_on_torify() {
     fi
     rot=$((rot+1))
   done
-  log "throttle-on: still below threshold after $maxrot rotations — continuing anyway (use 'switor throttle' to hunt harder)."
+  log "throttle-on: still below threshold after $maxrot rotations — continuing anyway (use 'torate throttle' to hunt harder)."
   return 0
 }
 
@@ -514,19 +514,19 @@ do_status() {
 
 # ------------------------------------------------------------------ install
 do_install() {
-  [[ $EUID -eq 0 ]] || die "install needs sudo: sudo switor install"
+  [[ $EUID -eq 0 ]] || die "install needs sudo: sudo torate install"
   log "==> installing $TORRC"
   install -Dm644 "$STAGED/etc/tor/torrc.d/socks.conf" "$TORRC"
   log "==> installing $TORSOCKS_CONF (merging pinned TorAddress/TorPort)"
   if [[ -f "$TORSOCKS_CONF" ]]; then
-    cp -a "$TORSOCKS_CONF" "${TORSOCKS_CONF}.bak-switor"
+    cp -a "$TORSOCKS_CONF" "${TORSOCKS_CONF}.bak-torate"
     # Only append the pin block if the base conf doesn't already pin the
     # endpoint (stock Fedora conf has TorAddress/TorPort, so this is usually
     # a no-op; idempotent across re-installs).
     if ! grep -qE '^[[:space:]]*TorAddress' "$TORSOCKS_CONF"; then
       cat >> "$TORSOCKS_CONF" <<'EOF'
 
-## switor: pinned endpoint + remote DNS (was already the default; explicit)
+## torate: pinned endpoint + remote DNS (was already the default; explicit)
 TorAddress 127.0.0.1
 TorPort 9050
 EOF
@@ -539,21 +539,21 @@ EOF
   sleep 2
   tor_running || die "tor failed to start: systemctl status tor"
   socks_up || die "tor up but SOCKS not listening"
-  # Standalone switor-torify on PATH so the wrapper resolves from any shell,
+  # Standalone torate-torify on PATH so the wrapper resolves from any shell,
   # even one that never sourced the hook.bash function.
-  if [[ -f "$STAGED/bin/switor-torify" ]]; then
-    log "==> installing switor-torify -> $HOME/.local/bin"
-    install -Dm755 "$STAGED/bin/switor-torify" "$HOME/.local/bin/switor-torify"
+  if [[ -f "$STAGED/bin/torate-torify" ]]; then
+    log "==> installing torate-torify -> $HOME/.local/bin"
+    install -Dm755 "$STAGED/bin/torate-torify" "$HOME/.local/bin/torate-torify"
   fi
-  # Fish functions (only if the user runs fish). `switor on/off` must run in
+  # Fish functions (only if the user runs fish). `torate on/off` must run in
   # the current shell, so fish needs its own functions — the bash hook.bash is
   # never sourced by fish. Installed to ~/.config/fish/functions/.
   if [[ -d "$STAGED/fish/functions" ]] && command -v fish >/dev/null 2>&1; then
     log "==> installing fish functions -> $HOME/.config/fish/functions"
-    install -Dm644 "$STAGED/fish/functions/switor.fish" "$HOME/.config/fish/functions/switor.fish"
-    install -Dm644 "$STAGED/fish/functions/switor-torify.fish" "$HOME/.config/fish/functions/switor-torify.fish"
+    install -Dm644 "$STAGED/fish/functions/torate.fish" "$HOME/.config/fish/functions/torate.fish"
+    install -Dm644 "$STAGED/fish/functions/torate-torify.fish" "$HOME/.config/fish/functions/torate-torify.fish"
   fi
-  log "==> done. switor check to verify."
+  log "==> done. torate check to verify."
 }
 
 # --------------------------------------------------------------------- main
@@ -563,7 +563,7 @@ case "${1:-help}" in
       socks_up || log "WARNING: tor not up yet — torifying anyway (start tor: sudo systemctl start tor)"
       # torsocks' set_ld_preload does `case "$LD_PRELOAD"` which aborts under
       # `set -u` when the var is unset. Default it (and relax nounset around
-      # the source) so `switor on` works in nounset shells (venv, profile).
+      # the source) so `torate on` works in nounset shells (venv, profile).
       : "${LD_PRELOAD-}"
       _had_nounset=0; [[ -o nounset ]] && _had_nounset=1
       [[ $_had_nounset -eq 1 ]] && set +u
@@ -571,10 +571,10 @@ case "${1:-help}" in
       . /usr/bin/torsocks on
       [[ $_had_nounset -eq 1 ]] && set -u
       export TORSOCKS_ISOLATE_PID=1   # per-process circuit isolation (speed)
-      switor hook                 # define + persist the rules-aware wrapper
+      torate hook                 # define + persist the rules-aware wrapper
       # `on no-throttle` / `on notrottle` skips the throughput probe+rotate.
       case "${2:-}" in no-throttle|notrottle) : ;; *) do_throttle_on_torify ;; esac
-      log "torify: use switor-torify <cmd> for rules-aware wrapping"
+      log "torify: use torate-torify <cmd> for rules-aware wrapping"
     fi ;;
   off)
     if is_torified_shell; then
@@ -585,24 +585,24 @@ case "${1:-help}" in
     else log "shell not torified"; fi ;;
   hook)
     # Define the rules-aware wrapper in the current shell AND drop it in
-    # ~/.config/switor/hook.bash (sourced from .bashrc).
+    # ~/.config/torate/hook.bash (sourced from .bashrc).
     _shell_hook
     mkdir -p "$CONFIG_DIR"
-    { echo '# switor shell hook (rules-aware torify wrapper) — auto-generated'
-      echo 'SWITOR_RULES="${SWITOR_DIR:-$HOME/.config/switor}/rules.conf"'
+    { echo '# torate shell hook (rules-aware torify wrapper) — auto-generated'
+      echo 'TORATE_RULES="${TORATE_DIR:-$HOME/.config/torate}/rules.conf"'
       cat <<'HOOKFN'
-# `switor on/off` run in the current shell (LD_PRELOAD export must stick,
+# `torate on/off` run in the current shell (LD_PRELOAD export must stick,
 # so it can't be a child process). Shadows the PATH script for on/off; the rest
-# delegate to the real script via `command switor`.
-switor() {
+# delegate to the real script via `command torate`.
+torate() {
   case "${1:-help}" in
     on)
       if [[ "${LD_PRELOAD:-}" == *libtorsocks* ]]; then
-        echo "switor: already torified"; return 0
+        echo "torate: already torified"; return 0
       fi
       # Probe + rotate-if-throttled BEFORE torsocks on, so the probe runs in a
-      # clean shell (a torsocks-wrapped `switor` swallows probe output).
-      case "${2:-}" in no-throttle|notrottle) : ;; *) command switor throttle-on || true ;; esac
+      # clean shell (a torsocks-wrapped `torate` swallows probe output).
+      case "${2:-}" in no-throttle|notrottle) : ;; *) command torate throttle-on || true ;; esac
       : "${LD_PRELOAD-}"
       local _had_nounset=0; [[ -o nounset ]] && _had_nounset=1
       [[ $_had_nounset -eq 1 ]] && set +u
@@ -610,12 +610,12 @@ switor() {
       . /usr/bin/torsocks on
       [[ $_had_nounset -eq 1 ]] && set -u
       export TORSOCKS_ISOLATE_PID=1
-      command switor hook
-      echo "switor: torified. use switor-torify <cmd> for rules-aware wrapping"
+      command torate hook
+      echo "torate: torified. use torate-torify <cmd> for rules-aware wrapping"
       ;;
     off)
       if [[ "${LD_PRELOAD:-}" != *libtorsocks* ]]; then
-        echo "switor: shell not torified"; return 0
+        echo "torate: shell not torified"; return 0
       fi
       local _had_nounset=0; [[ -o nounset ]] && _had_nounset=1
       [[ $_had_nounset -eq 1 ]] && set +u
@@ -623,12 +623,12 @@ switor() {
       . /usr/bin/torsocks off
       [[ $_had_nounset -eq 1 ]] && set -u
       ;;
-    *) command switor "$@" ;;
+    *) command torate "$@" ;;
   esac
 }
-switor-_goes_via_tor() {
+torate-_goes_via_tor() {
   local target="$1"
-  local rf="$SWITOR_RULES"
+  local rf="$TORATE_RULES"
   [[ -f "$rf" ]] || return 1
   local mode listed=0
   mode=$(grep -vE '^[[:space:]]*(#|$)' "$rf" | grep -m1 -xE 'blacklist|whitelist')
@@ -637,7 +637,7 @@ switor-_goes_via_tor() {
     | grep -qxF "$target" 2>/dev/null && listed=1
   if [[ "$mode" == "whitelist" ]]; then [[ $listed -eq 1 ]]; else [[ $listed -eq 0 ]]; fi
 }
-switor-torify() {
+torate-torify() {
   local cmd="$1"; shift
   local target="" a
   for a in "$@"; do
@@ -648,7 +648,7 @@ switor-torify() {
     esac
   done
   target="${target#*://}"; target="${target#*@}"; target="${target%%/*}"; target="${target%%:*}"
-  if [[ -n "$target" ]] && switor-_goes_via_tor "$target"; then
+  if [[ -n "$target" ]] && torate-_goes_via_tor "$target"; then
     torsocks "$cmd" "$@"
   else
     # Direct: drop LD_PRELOAD so libtorsocks doesn't intercept in a torified shell.
@@ -656,10 +656,10 @@ switor-torify() {
   fi
 }
 HOOKFN
-      echo '[[ -f "$HOME/.config/switor/env.sh" ]] && source "$HOME/.config/switor/env.sh"'
+      echo '[[ -f "$HOME/.config/torate/env.sh" ]] && source "$HOME/.config/torate/env.sh"'
     } > "$CONFIG_DIR/hook.bash"
-    grep -q 'switor/hook.bash' "$HOME/.bashrc" 2>/dev/null || \
-      echo '[[ -f "$HOME/.config/switor/hook.bash" ]] && source "$HOME/.config/switor/hook.bash"' >> "$HOME/.bashrc"
+    grep -q 'torate/hook.bash' "$HOME/.bashrc" 2>/dev/null || \
+      echo '[[ -f "$HOME/.config/torate/hook.bash" ]] && source "$HOME/.config/torate/hook.bash"' >> "$HOME/.bashrc"
     log "hook installed (current shell + .bashrc)" ;;
   mode)
     if [[ -n "${2:-}" ]]; then rules_set_mode "$2"; else
@@ -675,13 +675,13 @@ HOOKFN
   install)   do_install ;;
   rules|bypass)
     case "${2:-list}" in
-      add)  rules_add "${3:?usage: switor rules add <host>}" ;;
-      del)  rules_del "${3:?usage: switor rules del <host>}" ;;
+      add)  rules_add "${3:?usage: torate rules add <host>}" ;;
+      del)  rules_del "${3:?usage: torate rules del <host>}" ;;
       list) rules_list ;;
       mode) [[ -n "${3:-}" ]] && rules_set_mode "$3" || { log "mode: $(_rules_mode)"; _describe_mode; } ;;
-      *)    die "usage: switor rules add|del|list|mode [blacklist|whitelist]" ;;
+      *)    die "usage: torate rules add|del|list|mode [blacklist|whitelist]" ;;
     esac ;;
   help|--help|-h)
     sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) die "unknown command: $1 (switor help)" ;;
+  *) die "unknown command: $1 (torate help)" ;;
 esac

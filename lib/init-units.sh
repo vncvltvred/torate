@@ -64,7 +64,7 @@ _ts_runit_active()  { command -v sv >/dev/null 2>&1 && [[ "$(sv status tor 2>/de
 # package didn't ship it, then bring it up. s6-rc users get the same dir if it's
 # in the compiled database.
 _ts_s6_ensure_service() {
-  local scan="${SWITOR_S6_SCAN:-/etc/s6/sv}"
+  local scan="${TORATE_S6_SCAN:-/etc/s6/sv}"
   local svc="$scan/tor"
   [[ -d "$svc" ]] && return 0
   mkdir -p "$svc"
@@ -78,13 +78,13 @@ T
 _ts_s6() {
   _ts_s6_ensure_service
   if command -v s6-svc >/dev/null 2>&1; then
-    local scan="${SWITOR_S6_SCAN:-/etc/s6/sv}"
+    local scan="${TORATE_S6_SCAN:-/etc/s6/sv}"
     s6-svc -u "$scan/tor" 2>/dev/null || true
   fi
 }
 _ts_s6_enabled() { command -v s6-rc >/dev/null 2>&1 && s6-rc -a list 2>/dev/null | grep -qx tor; }
 _ts_s6_active()  {
-  local scan="${SWITOR_S6_SCAN:-/etc/s6/sv}"
+  local scan="${TORATE_S6_SCAN:-/etc/s6/sv}"
   command -v s6-svc >/dev/null 2>&1 && [[ "$(s6-svc -x "$scan/tor" 2>/dev/null; echo $?)" == 0 ]]
 }
 
@@ -134,7 +134,7 @@ ts_svc_active() {
 
 # Block until SOCKS answers. $1 = timeout seconds (default 20).
 ts_svc_wait_socks() {
-  local port="${SWITOR_SOCKS_PORT:-9050}" t="${1:-20}" i=0
+  local port="${TORATE_SOCKS_PORT:-9050}" t="${1:-20}" i=0
   while (( i < t )); do
     if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
       exec 3>&- 3<&-

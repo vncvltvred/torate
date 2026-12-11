@@ -100,7 +100,7 @@ _ts_init_system() {
 _ts_sudo() {
   SUDO=""
   if [[ $EUID -ne 0 ]] && command -v sudo >/dev/null 2>&1; then SUDO="sudo"; fi
-  if [[ $EUID -ne 0 ]] && [[ -z "$SUDO" ]] && [[ "${SWITOR_ASSUME_ROOT:-}" != 1 ]]; then
+  if [[ $EUID -ne 0 ]] && [[ -z "$SUDO" ]] && [[ "${TORATE_ASSUME_ROOT:-}" != 1 ]]; then
     : # unprivileged, no sudo — system steps will be offered/skipped
   fi
 }

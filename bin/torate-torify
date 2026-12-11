@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# switor-torify — rules-aware wrapper (standalone, PATH-installed).
+# torate-torify — rules-aware wrapper (standalone, PATH-installed).
 #
 # Runs <cmd> through Tor (torsocks) or direct (env -u LD_PRELOAD) based on the
-# target host and the split-tunnel rules in ~/.config/switor/rules.conf:
+# target host and the split-tunnel rules in ~/.config/torate/rules.conf:
 #   blacklist  — listed hosts bypass Tor (direct); rest go through Tor.
 #   whitelist  — only listed hosts go through Tor; rest go direct.
 #
@@ -14,7 +14,7 @@
 # user@host), else the first bare token. Normalize to a bare host.
 set -euo pipefail
 
-RULES_FILE="${SWITOR_RULES:-${SWITOR_DIR:-$HOME/.config/switor}/rules.conf}"
+RULES_FILE="${TORATE_RULES:-${TORATE_DIR:-$HOME/.config/torate}/rules.conf}"
 
 _goes_via_tor() {
   local target="$1"
@@ -28,7 +28,7 @@ _goes_via_tor() {
 }
 
 cmd="${1:-}"; shift || true
-[[ -n "$cmd" ]] || { echo "usage: switor-torify <cmd> [args...]" >&2; exit 2; }
+[[ -n "$cmd" ]] || { echo "usage: torate-torify <cmd> [args...]" >&2; exit 2; }
 
 target=""
 for a in "$@"; do

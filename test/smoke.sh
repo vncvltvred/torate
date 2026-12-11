@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# switor smoke test — verifies a live install end to end.
+# torate smoke test — verifies a live install end to end.
 #   ./test/smoke.sh          # run from repo root or anywhere
 # Exits non-zero if any check fails. Reads no state beyond the install itself.
 set -uo pipefail
@@ -9,11 +9,11 @@ ok()   { printf '  \033[1;32m✓\033[0m %s\n' "$*"; PASS=*** ; }
 bad()  { printf '  \033[1;31m✗\033[0m %s\n' "$*"; FAIL=$((FAIL+1)); }
 head_() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
-SW="$(command -v switor 2>/dev/null || echo "$HOME/.local/bin/switor")"
-CONFIG_DIR="${SWITOR_DIR:-$HOME/.config/switor}"
+SW="$(command -v torate 2>/dev/null || echo "$HOME/.local/bin/torate")"
+CONFIG_DIR="${TORATE_DIR:-$HOME/.config/torate}"
 
 head_ "binaries on PATH"
-for b in switor switor-torify torsocks curl python3; do
+for b in torate torate-torify torsocks curl python3; do
   command -v "$b" >/dev/null 2>&1 && ok "$b -> $(command -v "$b")" || bad "$b not found"
 done
 
@@ -23,17 +23,17 @@ systemctl is-active --quiet tor 2>/dev/null && ok "tor service active" || bad "t
 
 head_ "config files"
 [[ -f "$CONFIG_DIR/rules.conf" ]] && ok "rules.conf present" || bad "rules.conf missing"
-[[ -f "$CONFIG_DIR/hook.bash" ]]  && ok "hook.bash present"  || bad "hook.bash missing (run: switor hook)"
-grep -q 'switor/hook.bash' "$HOME/.bashrc" 2>/dev/null && ok ".bashrc sources hook.bash" || bad ".bashrc hook line missing"
+[[ -f "$CONFIG_DIR/hook.bash" ]]  && ok "hook.bash present"  || bad "hook.bash missing (run: torate hook)"
+grep -q 'torate/hook.bash' "$HOME/.bashrc" 2>/dev/null && ok ".bashrc sources hook.bash" || bad ".bashrc hook line missing"
 if command -v fish >/dev/null 2>&1; then
-  [[ -f "$HOME/.config/fish/functions/switor.fish" ]] && ok "fish switor.fish present" || bad "fish switor.fish missing"
-  [[ -f "$HOME/.config/fish/functions/switor-torify.fish" ]] && ok "fish switor-torify.fish present" || bad "fish switor-torify.fish missing"
+  [[ -f "$HOME/.config/fish/functions/torate.fish" ]] && ok "fish torate.fish present" || bad "fish torate.fish missing"
+  [[ -f "$HOME/.config/fish/functions/torate-torify.fish" ]] && ok "fish torate-torify.fish present" || bad "fish torate-torify.fish missing"
 fi
 
 head_ "torsocks nounset patch"
 if [[ -x /usr/bin/torsocks ]]; then
   grep -q 'case "\${LD_PRELOAD-}"' /usr/bin/torsocks 2>/dev/null \
-    && ok "torsocks nounset-patched" || bad "torsocks NOT patched (set -u shells will abort on 'switor on')"
+    && ok "torsocks nounset-patched" || bad "torsocks NOT patched (set -u shells will abort on 'torate on')"
 else
   bad "/usr/bin/torsocks not found"
 fi
@@ -70,7 +70,7 @@ if [[ "${LD_PRELOAD:-}" == *libtorsocks* ]]; then
   ip2=$(curl -fsS --max-time 15 https://check.torproject.org/api/ip 2>/dev/null | grep -oE '[0-9.]+' | head -1 || true)
   [[ -n "$ip2" ]] && ok "direct curl (no --socks) resolves: $ip2" || bad "torified curl failed"
 else
-  printf '  \033[1;33m·\033[0m current shell not torified (run: switor on, then re-run smoke.sh)\n'
+  printf '  \033[1;33m·\033[0m current shell not torified (run: torate on, then re-run smoke.sh)\n'
 fi
 
 printf '\n\033[1m%s passed, %s failed.\033[0m\n' "$PASS" "$FAIL"
