@@ -246,7 +246,7 @@ installer can confirm the proxy actually came up. All paths are idempotent.
 }
 ```
 
-Or just build the CLI on any Nix system (will eventually be mirrored to GitHub):
+Or just build the CLI on any Nix system:
 
 ```sh
 nix build github:vncvltvred/torate            # -> result/bin/torate
