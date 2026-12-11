@@ -1,6 +1,6 @@
 # torate
 
-Switchable Tor proxy for **torsocks** with **split tunneling**, **speed-tuned
+Switchable agnostic Linux-based Tor proxy for **torsocks** with **split tunneling**, **speed-tuned
 circuits**, and **throughput auto-throttling** — managed from one CLI in
 **bash** or **fish**.
 
