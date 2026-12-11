@@ -20,6 +20,12 @@ switor rules add HOST         # split-tunnel: bypass HOST
 switor off                    # back to normal
 ```
 
+**Install** (one command, any distro/init — see [Install](#install)):
+
+```sh
+curl -fsSL https://git.vncvltv.red/vncvltvred/switor/raw/branch/main/bootstrap.sh | bash
+```
+
 ## Why two sets of files (bash **and** fish)
 
 `switor on/off` sets `LD_PRELOAD`, which only sticks if it runs in your
@@ -46,8 +52,23 @@ OpenRC, runit, s6, SysV). Built/tested on Fedora 44, tor 0.4.9.x, torsocks
 
 ### One command (recommended)
 
-`bootstrap.sh` detects the platform, auto-resolves dependencies with the right
-package manager, then provisions everything:
+The shortest path — fetch `bootstrap.sh` and pipe it to bash. It detects the
+platform, auto-resolves dependencies with the right package manager, pulls the
+rest of the repo, and provisions everything (asks for sudo for the system bits):
+
+```sh
+curl -fsSL https://git.vncvltv.red/vncvltvred/switor/raw/branch/main/bootstrap.sh | bash
+```
+
+Pinned to a tag/branch or a mirror with env vars:
+
+```sh
+curl -fsSL https://git.vncvltv.red/vncvltvred/switor/raw/branch/main/bootstrap.sh \
+  | SWITOR_REF=v1.0.0 bash
+```
+
+Or run `bootstrap.sh` directly from a clone / downloaded tree (same behaviour,
+no pipe):
 
 ```sh
 ./bootstrap.sh                 # detect + resolve deps + install (asks for sudo)

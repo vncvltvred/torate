@@ -16,6 +16,40 @@
 #                SWITOR_S6_SCAN, NO_COLOR.
 set -euo pipefail
 
+# ---- self-fetch (for `curl … | bash`) --------------------------------------
+# When this script is piped on stdin there is no file for BASH_SOURCE/$0 to
+# point at, so HERE would resolve to "" and the lib/*.sh sources would fail.
+# Detect that (or a missing lib/ next to us) and pull the repo tarball into a
+# temp dir, then re-exec the real bootstrap.sh from there with our args.
+SWITOR_REPO="${SWITOR_REPO:-https://git.vncvltv.red/vncvltvred/switor}"
+SWITOR_REF="${SWITOR_REF:-main}"
+
+_switor_selffetch() {
+  local here
+  here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]:-}")")" 2>/dev/null && pwd || true)"
+  # Already have a real tree with lib/? nothing to do.
+  [[ -n "$here" && -f "$here/lib/common.sh" ]] && return 1
+  command -v curl >/dev/null 2>&1 || { echo "bootstrap: need curl to self-fetch" >&2; return 1; }
+  command -v tar  >/dev/null 2>&1 || { echo "bootstrap: need tar to self-fetch"  >&2; return 1; }
+  local tmp dst
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/switor.XXXXXX")"
+  echo "bootstrap: fetching $SWITOR_REPO (ref $SWITOR_REF) ..." >&2
+  if ! curl -fsSL --max-time 120 "$SWITOR_REPO/archive/$SWITOR_REF.tar.gz" -o "$tmp/switor.tar.gz"; then
+    rm -rf "$tmp"; echo "bootstrap: fetch failed" >&2; return 1
+  fi
+  tar -xzf "$tmp/switor.tar.gz" -C "$tmp"
+  dst="$(find "$tmp" -maxdepth 2 -name bootstrap.sh -print -quit 2>/dev/null)"
+  [[ -n "$dst" ]] || { rm -rf "$tmp"; echo "bootstrap: bootstrap.sh not in archive" >&2; return 1; }
+  rm -f "$tmp/switor.tar.gz"
+  echo "bootstrap: installed tree at $(dirname "$dst")" >&2
+  exec bash "$dst" "$@"
+}
+
+# Run self-fetch only when invoked from stdin (piped) or without a lib/ tree.
+if [[ -z "${BASH_SOURCE[0]:-}" || ! -f "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib/common.sh" ]]; then
+  _switor_selffetch "$@"
+fi
+
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$HERE/lib/common.sh"
